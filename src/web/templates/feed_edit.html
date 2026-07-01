@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}NextUp — Edit feed{% endblock %}
+{% block content %}
+{% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<p><a href="/feeds">&larr; Back to feeds</a></p>
+
+<div class="card">
+  <h2>{{ feed["name"] }} <span class="muted">({{ feed["connector_type"] }})</span></h2>
+  <p class="muted">Status: <span class="st-{{ feed['status'] }}">{{ feed["status"] }}{% if feed["status_detail"] %} ({{ feed["status_detail"] }}){% endif %}</span></p>
+  <form class="inline" method="post" action="/feeds/{{ feed['id'] }}/sync"><button type="submit">Sync now</button></form>
+</div>
+
+<div class="card">
+  <h3>General settings</h3>
+  <form method="post" action="/feeds/{{ feed['id'] }}/settings" class="row">
+    <label class="grow">Name<input type="text" name="name" value="{{ feed['name'] }}" required></label>
+    <label>Priority<input type="number" name="priority" min="1" max="5" value="{{ feed['priority'] }}"></label>
+    <label>Poll interval (s)<input type="number" name="poll_interval" min="0" value="{{ feed['poll_interval'] or 0 }}" title="0 = default from config.yaml"></label>
+    <label>Active<input type="checkbox" name="enabled" {% if feed['enabled'] %}checked{% endif %}></label>
+    <label>LLM scoring<input type="checkbox" name="llm_scoring" {% if feed['llm_scoring'] %}checked{% endif %} title="Off: rank by priority/recency only, without Ollama (e.g. syslog)"></label>
+    <button type="submit">Save</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>Connection &amp; connector configuration</h3>
+  <p class="muted">Leave password/token fields empty to keep the stored value.</p>
+  <form method="post" action="/feeds/{{ feed['id'] }}/config" class="row">
+
+    {% if feed["connector_type"] == "chat" %}
+    <label class="grow">Base URL<input type="text" name="base_url" value="{{ cfg.get('base_url','') }}"></label>
+    <label class="grow">Token<input type="password" name="token" placeholder="empty = unchanged"></label>
+    {% if cfg.get('partner') %}
+    <label class="grow">Room/person<input type="text" value="{{ cfg.get('partner') }}" disabled></label>
+    <label>Expiry (h)<input type="number" name="max_age_hours" min="1" max="2160" value="{{ cfg.get('max_age_hours', 24) }}" title="Messages older than N hours disappear"></label>
+    {% endif %}
+
+    {% elif feed["connector_type"] == "imap" %}
+    <label class="grow">Server<input type="text" name="host" value="{{ cfg.get('host','') }}" required></label>
+    <label>Port<input type="number" name="port" value="{{ cfg.get('port',993) }}"></label>
+    <label class="grow">User<input type="text" name="username" value="{{ cfg.get('username','') }}" required></label>
+    <label class="grow">Password<input type="password" name="password" placeholder="empty = unchanged"></label>
+    <label>SSL<input type="checkbox" name="ssl" {% if cfg.get('ssl', True) %}checked{% endif %}></label>
+    <label>Verify cert<input type="checkbox" name="tls_verify" {% if cfg.get('tls_verify', True) %}checked{% endif %}></label>
+    <label>Window (days)<input type="number" name="window_days" min="1" max="365" value="{{ cfg.get('window_days', 30) }}" title="Show mails from the last N days; older/handled ones disappear automatically"></label>
+
+    {% elif feed["connector_type"] == "caldav" %}
+    <label class="grow">CalDAV URL<input type="text" name="url" value="{{ cfg.get('url','') }}" required></label>
+    <label class="grow">User<input type="text" name="username" value="{{ cfg.get('username','') }}" required></label>
+    <label class="grow">Password<input type="password" name="password" placeholder="empty = unchanged"></label>
+    <label>Verify cert<input type="checkbox" name="tls_verify" {% if cfg.get('tls_verify', True) %}checked{% endif %}></label>
+    <label>Window (days)<input type="number" name="window_days" min="1" max="365" value="{{ cfg.get('window_days',14) }}"></label>
+
+    {% elif feed["connector_type"] in ["odoo_helpdesk", "odoo_project"] %}
+    <label class="grow">Odoo URL<input type="text" name="url" value="{{ cfg.get('url','') }}" required></label>
+    <label>Database<input type="text" name="database" value="{{ cfg.get('database','') }}" required></label>
+    <label class="grow">Login (email)<input type="text" name="username" value="{{ cfg.get('username','') }}" required placeholder="user@example.com"></label>
+    <label class="grow">Access token / password<input type="password" name="access_token" placeholder="empty = unchanged"></label>
+    <label>Verify cert<input type="checkbox" name="tls_verify" {% if cfg.get('tls_verify', True) %}checked{% endif %}></label>
+    <label>Open only<input type="checkbox" name="open_only" {% if cfg.get('open_only', True) %}checked{% endif %}></label>
+    {% endif %}
+
+    {% if feed["connector_type"] in ["imap", "caldav"] %}
+    {% set field = "folders" if feed["connector_type"] == "imap" else "calendars" %}
+    <div class="grow" style="flex-basis:100%">
+      <p><strong>{{ "Folders" if feed["connector_type"] == "imap" else "Calendars" }}</strong>
+        {% if discover_error %}<span class="error">(list could not be loaded: {{ discover_error }} — stored selection below)</span>{% endif %}
+      </p>
+      <ul class="folderlist">
+        {% if selectable %}
+          {% for s in selectable %}
+          <li><label><input type="checkbox" name="{{ field }}" value="{{ s['id'] }}" {% if s['id'] in selected %}checked{% endif %}> {{ s["label"] }}</label></li>
+          {% endfor %}
+        {% else %}
+          {% for s in selected %}
+          <li><label><input type="checkbox" name="{{ field }}" value="{{ s }}" checked> {{ s }}</label></li>
+          {% endfor %}
+        {% endif %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <button type="submit">Save configuration &amp; check</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>Delete feed</h3>
+  <form method="post" action="/feeds/{{ feed['id'] }}/delete" onsubmit="return confirm('Really delete this feed? Items of this feed will be removed.');">
+    <button type="submit" class="danger">Delete this feed</button>
+  </form>
+</div>
+{% endblock %}

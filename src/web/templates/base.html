@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}NextUp{% endblock %}</title>
+  <!-- PWA / iOS installability -->
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0d1117">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="NextUp">
+  <link rel="apple-touch-icon" href="/static/icon-180.png">
+  <link rel="icon" type="image/png" href="/static/icon-192.png">
+  <!-- Apply theme before paint (no flash of unstyled content). -->
+  <script src="/static/theme.js"></script>
+  {% block head %}{% endblock %}
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="NextUp">
+      <svg class="brand-mark" viewBox="0 0 28 28" width="26" height="26" aria-hidden="true">
+        <rect width="28" height="28" rx="7" fill="currentColor"/>
+        <path d="M8 17l6-6 6 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M8 21l6-6 6 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>
+      </svg>
+      <span class="brand-text">Next<span class="brand-up">Up</span></span>
+    </a>
+    <div class="topbar-right">
+      {% if user %}
+      <nav>
+        <a href="/">Dashboard</a>
+        <a href="/status">Status</a>
+        <form class="inline" method="post" action="/logout">
+          <button type="submit" class="link">Logout ({{ user["login"] }})</button>
+        </form>
+      </nav>
+      {% endif %}
+      <details class="design-menu">
+        <summary class="design-btn" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </summary>
+        <div class="design-panel">
+          {% if user %}
+          <a class="design-link" href="/feeds">
+            <svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+            Manage feeds &amp; sources
+            <span class="design-link-arrow">&rarr;</span>
+          </a>
+          {% endif %}
+          <div class="design-title">Appearance</div>
+          <div class="design-row">
+            <span class="design-label">Mode</span>
+            <div class="design-opts">
+              <button type="button" class="design-mode" data-theme-set="auto"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Auto</button>
+              <button type="button" class="design-mode" data-theme-set="light"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Light</button>
+              <button type="button" class="design-mode" data-theme-set="dark"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>Dark</button>
+            </div>
+          </div>
+          <div class="design-row">
+            <span class="design-label">Color</span>
+            <div class="design-opts">
+              <button type="button" class="swatch" data-accent-set="blue" style="--sw:#2563eb" title="Blue" aria-label="Blue"></button>
+              <button type="button" class="swatch" data-accent-set="teal" style="--sw:#0d9488" title="Teal" aria-label="Teal"></button>
+              <button type="button" class="swatch" data-accent-set="green" style="--sw:#1e7e45" title="Green" aria-label="Green"></button>
+              <button type="button" class="swatch" data-accent-set="purple" style="--sw:#7c4dff" title="Purple" aria-label="Purple"></button>
+              <button type="button" class="swatch" data-accent-set="orange" style="--sw:#ea580c" title="Orange" aria-label="Orange"></button>
+              <button type="button" class="swatch" data-accent-set="red" style="--sw:#c0392b" title="Red" aria-label="Red"></button>
+            </div>
+          </div>
+          <div class="design-row">
+            <span class="design-label">Density</span>
+            <div class="design-opts">
+              <button type="button" class="design-mode" data-density-set="comfortable"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/></svg>Comfortable</button>
+              <button type="button" class="design-mode" data-density-set="compact"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="3" y1="14" x2="21" y2="14"/><line x1="3" y1="18" x2="21" y2="18"/></svg>Compact</button>
+            </div>
+          </div>
+          <div class="design-row">
+            <span class="design-label">View</span>
+            <div class="design-opts">
+              <button type="button" class="design-mode" data-view-set="list"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>List</button>
+              <button type="button" class="design-mode" data-view-set="grid"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Grid</button>
+            </div>
+          </div>
+          <div class="design-row">
+            <span class="design-label">Lines (preview)</span>
+            <div class="design-opts">
+              <button type="button" class="design-mode" data-lines-set="0">Off</button>
+              <button type="button" class="design-mode" data-lines-set="1">1</button>
+              <button type="button" class="design-mode" data-lines-set="2">2</button>
+              <button type="button" class="design-mode" data-lines-set="3">3</button>
+              <button type="button" class="design-mode" data-lines-set="5">5</button>
+            </div>
+          </div>
+          <div class="design-row" data-grid-only>
+            <span class="design-label">Columns</span>
+            <div class="design-opts">
+              <button type="button" class="design-mode" data-cols-set="auto">Auto</button>
+              <button type="button" class="design-mode" data-cols-set="2">2</button>
+              <button type="button" class="design-mode" data-cols-set="3">3</button>
+              <button type="button" class="design-mode" data-cols-set="4">4</button>
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

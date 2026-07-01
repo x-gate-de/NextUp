@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}NextUp — Select chat rooms{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Select rooms / people</h2>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <p class="muted">Tick what you want to follow. Per entry: priority (1-5),
+    expiry (hours, after which a message disappears) and whether the LLM should score it
+    (turn off for noisy rooms like syslog). Each selection becomes its own feed.</p>
+  <form method="post" action="/feeds/chat/create">
+    <input type="hidden" name="group_id" value="{{ form['group_id'] }}">
+    <input type="hidden" name="base_url" value="{{ form['base_url'] }}">
+    <input type="hidden" name="token" value="{{ form['token'] }}">
+    <input type="hidden" name="count" value="{{ rooms|length }}">
+
+    {% if not rooms %}
+    <p class="muted">No rooms/people found.</p>
+    {% else %}
+    <p class="muted"><strong>Important:</strong> only rows with the "Follow" box ticked
+      (or a click on the name) are created.</p>
+    <table class="feeds">
+      <thead><tr><th>Follow</th><th>Room / person</th><th>Messages</th><th>Prio</th><th>Expiry (h)</th><th>LLM</th></tr></thead>
+      <tbody>
+        {% for r in rooms %}
+        <tr>
+          <td>
+            <input type="hidden" name="partner_{{ loop.index0 }}" value="{{ r['id'] }}">
+            <input type="hidden" name="label_{{ loop.index0 }}" value="{{ r['label'] }}">
+            <input type="hidden" name="room_{{ loop.index0 }}" value="{{ '1' if r['is_room'] else '0' }}">
+            <input type="checkbox" id="inc_{{ loop.index0 }}" name="include_{{ loop.index0 }}">
+          </td>
+          <td><label for="inc_{{ loop.index0 }}" style="cursor:pointer">{{ r['label'] }}</label></td>
+          <td class="muted">{{ r['count'] if r['count'] is not none else '' }}</td>
+          <td><input type="number" name="prio_{{ loop.index0 }}" min="1" max="5" value="3" style="width:4rem"></td>
+          <td><input type="number" name="exp_{{ loop.index0 }}" min="1" max="2160" value="24" style="width:5rem"></td>
+          <td><input type="checkbox" name="llm_{{ loop.index0 }}" checked></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+
+    <p style="margin-top:1rem">
+      <button type="submit" class="primary">Create feeds</button>
+      <a href="/feeds">Cancel</a>
+    </p>
+  </form>
+</div>
+{% endblock %}

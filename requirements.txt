@@ -1,0 +1,21 @@
+# NextUp Python dependencies (pinned). Python >= 3.10 required.
+
+# Configuration
+PyYAML==6.0.2
+
+# Encryption of feed credentials (Fernet)
+cryptography==48.0.1
+
+# Async HTTP client (LLM calls, chat feed API)
+httpx==0.28.1
+
+# CalDAV connector (pulls in requests, lxml, vobject as dependencies)
+caldav==2.2.6
+icalendar==6.3.2
+
+# Web UI
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+jinja2==3.1.5
+python-multipart==0.0.32
+itsdangerous==2.2.0

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ico %}
+{% block title %}NextUp — Dashboard{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="60">{% endblock %}
+{% block content %}
+<div class="filters">
+  <a class="chip {% if not active_group %}active{% endif %}" href="/">All</a>
+  {% for g in groups %}
+  <a class="chip {% if active_group == g['id'] %}active{% endif %}" href="/?group={{ g['id'] }}">{{ g["name"] }}</a>
+  {% endfor %}
+
+  {% if dash %}
+  <a class="dash-status" href="/status" title="Go to status page">
+    <span class="dot {{ 'on' if dash['alive'] else 'off' }}"></span>
+    <span class="ds-state">{{ 'active' if dash['alive'] else 'inactive?' }}</span>
+    <span class="ds-num">{{ dash['scored'] }}</span> scored
+    {% if dash['queue'] %}<span class="sep">·</span><span class="ds-num ds-q">{{ dash['queue'] }}</span> in progress{% endif %}
+    <span class="sep">·</span>{{ dash['total'] }} total
+  </a>
+  {% endif %}
+</div>
+
+{% if not items %}
+<p class="muted">Nothing pending. New entries appear automatically; add sources under <a href="/feeds">Feeds</a>.</p>
+{% endif %}
+
+<ul class="items">
+  {% for it in items %}
+  <li class="item {% if it['override'] %}override{% endif %}">
+    <div class="score" title="Importance">{{ '%.0f' % (it['final_score'] or 0) }}</div>
+    <div class="body">
+      <div class="meta">
+        <span class="group">{{ it["group_name"] }}</span>
+        <span class="src">{{ ico.source_icon(it["source_type"]) }} {{ ico.source_label(it["source_type"]) }}</span>
+        {% if it["sender"] %}<span class="sender">{{ it["sender"] }}</span>{% endif %}
+        {% if it["override"] %}<span class="badge">Escalation</span>{% endif %}
+        {% if it["ts_source"] %}<span class="when" title="{{ it['ts_source']|dt }}">{{ it['ts_source']|dt }} · {{ it['ts_source']|ago }}</span>{% endif %}
+      </div>
+      <div class="title">
+        {% if it["url"] %}<a href="{{ it['url'] }}" target="_blank" rel="noopener">{{ it["title"] or "(no title)" }}</a>
+        {% else %}{{ it["title"] or "(no title)" }}{% endif %}
+      </div>
+      {% if it["body"] %}<div class="snippet">{{ it["body"][:200] }}</div>{% endif %}
+      {% if it["reason"] %}<div class="reason">{{ it["reason"] }}</div>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+
+{% if items %}
+<p class="muted">Entries disappear automatically once you handle them in the source
+(e.g. read/move/delete a mail in the mailbox). No need to check them off. Refreshes every 60 s.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}NextUp — Select calendars{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Select calendars — {{ form["name"] }}</h2>
+  <p class="muted">Connection succeeded. Choose the calendars NextUp should read (read-only).</p>
+  <form method="post" action="/feeds/caldav/create">
+    <input type="hidden" name="group_id" value="{{ form['group_id'] }}">
+    <input type="hidden" name="name" value="{{ form['name'] }}">
+    <input type="hidden" name="priority" value="{{ form['priority'] }}">
+    <input type="hidden" name="poll_interval" value="{{ form['poll_interval'] }}">
+    <input type="hidden" name="window_days" value="{{ form['window_days'] }}">
+    <input type="hidden" name="url" value="{{ form['url'] }}">
+    <input type="hidden" name="username" value="{{ form['username'] }}">
+    <input type="hidden" name="password" value="{{ form['password'] }}">
+    <input type="hidden" name="tls_verify" value="{{ 'on' if form['tls_verify'] else 'off' }}">
+
+    {% if not calendars %}
+    <p class="muted">No calendars found.</p>
+    {% else %}
+    <ul class="folderlist">
+      {% for c in calendars %}
+      <li><label><input type="checkbox" name="calendars" value="{{ c['id'] }}" checked> {{ c["label"] }}</label></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    <button type="submit" class="primary">Create calendar feed</button>
+    <a href="/feeds">Cancel</a>
+  </form>
+</div>
+{% endblock %}

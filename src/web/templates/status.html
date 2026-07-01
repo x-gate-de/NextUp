@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}NextUp — Status{% endblock %}
+{% block head %}<script src="/static/status.js" defer></script>{% endblock %}
+{% block content %}
+{% set t = st["totals"] %}
+{% set processed = t["scored"] + t["open_unscored"] %}
+{% set pct = (100 * t["scored"] // processed) if processed else 100 %}
+{# The daemon usually polls hourly -> generous threshold, otherwise a false "inactive" alarm. #}
+{% set alive = st["last_event"] and (now - st["last_event"]) < 5400 %}
+
+{% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
+
+<div class="card" id="status-live">
+  <h2>Status
+    <span id="st-badge" class="badge {{ 'kind-poll' if alive else 'kind-error' }}">{{ 'active' if alive else 'inactive?' }}</span>
+  </h2>
+  <p class="muted">
+    Updates live (the log below stays open while you read).
+    Last daemon activity: <span id="st-activity">{{ st["last_event"]|ago }}</span>.
+    {% if st["last_score"] %}Last scored: {{ st["last_score"]["scored_ts"]|ago }} — {{ st["last_score"]["title"]|truncate(60) }}.{% endif %}
+  </p>
+
+  <div class="progress" title="scored">
+    <div class="progress-bar" id="st-bar" style="width: {{ pct }}%"></div>
+  </div>
+  <p>
+    <strong id="st-scored">{{ t["scored"] }}</strong> scored ·
+    <strong id="st-queue">{{ t["open_unscored"] }}</strong> in queue ·
+    <span id="st-done">{{ t["done"] }}</span> done ·
+    <span id="st-total">{{ t["items"] }}</span> items total
+  </p>
+</div>
+
+<div class="card">
+  <h3>Feeds</h3>
+  <table class="feeds">
+    <thead><tr><th>Name</th><th>Type</th><th>Status</th><th>Items</th><th>Scored</th><th>Last poll</th><th>Next poll</th></tr></thead>
+    <tbody>
+      {% for f in st["feeds"] %}
+      <tr>
+        <td><a href="/feeds/{{ f['id'] }}/edit">{{ f["name"] }}</a></td>
+        <td>{{ f["connector_type"] }}</td>
+        <td class="st-{{ f['status'] }}">{{ f["status"] }}{% if not f["enabled"] %} (off){% endif %}{% if f["status_detail"] %} ({{ f["status_detail"] }}){% endif %}</td>
+        <td>{{ f["items"] }}</td>
+        <td>{{ f["scored"] }}/{{ f["items"] }}</td>
+        <td>{{ f["last_poll_ts"]|ago }}</td>
+        <td>{% if f["enabled"] %}{{ f["next_poll_ts"]|ago }}{% else %}-{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h3>Log</h3>
+  <p class="muted">What the service fetched and &ndash; for "llm" &ndash; the exact prompt sent and the raw response (expand).</p>
+  <div class="filters">
+    <a class="chip {% if not active_dbg %}active{% endif %}" href="/status">All</a>
+    <a class="chip {% if active_dbg == 'poll' %}active{% endif %}" href="/status?dbg=poll">Poll</a>
+    <a class="chip {% if active_dbg == 'llm' %}active{% endif %}" href="/status?dbg=llm">LLM</a>
+    <a class="chip {% if active_dbg == 'error' %}active{% endif %}" href="/status?dbg=error">Error</a>
+    <a class="chip {% if active_dbg == 'sync' %}active{% endif %}" href="/status?dbg=sync">Sync</a>
+  </div>
+  {% if not events %}<p class="muted">No log entries yet.</p>{% endif %}
+  <ul class="debug">
+    {% for e in events %}
+    <li class="dbg dbg-{{ e['kind'] }}">
+      <div class="dbg-head">
+        <span class="dbg-time">{{ e['ts']|ago }}</span>
+        <span class="badge kind-{{ e['kind'] }}">{{ e['kind'] }}</span>
+        {% if e['feed_id'] %}<span class="muted">Feed {{ e['feed_id'] }}</span>{% endif %}
+        <span class="dbg-summary">{{ e['summary'] }}</span>
+      </div>
+      {% if e['detail'] %}
+      <details>
+        <summary>{% if e['kind'] == 'llm' %}Prompt &amp; response{% else %}Details{% endif %}</summary>
+        {% if e['kind'] == 'llm' and 'RESPONSE:' in e['detail'] %}
+          {% set parts = e['detail'].split('RESPONSE:') %}
+          <div class="llm-label">&rarr; Sent to the LLM</div>
+          <pre class="dbg-detail">{{ parts[0]|trim }}</pre>
+          <div class="llm-label">&larr; LLM response</div>
+          <pre class="dbg-detail">{{ (parts[1] if parts|length > 1 else '')|trim }}</pre>
+        {% else %}
+          <pre class="dbg-detail">{{ e['detail'] }}</pre>
+        {% endif %}
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

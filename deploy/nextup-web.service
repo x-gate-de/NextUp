@@ -1,0 +1,30 @@
+# systemd unit for the NextUp web UI (uvicorn/FastAPI).
+# Part of NextUp — SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 X-GATE
+#
+# Listens locally (127.0.0.1:8090); external access goes through a reverse proxy
+# (e.g. nginx). Runs as the unprivileged system user nextup.
+
+[Unit]
+Description=NextUp - web UI
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nextup
+Group=nextup
+WorkingDirectory=/opt/nextup
+ExecStart=/opt/nextup/venv/bin/python /opt/nextup/run_web.py --config /opt/nextup/config.yaml
+Restart=always
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/nextup /var/log/nextup
+
+[Install]
+WantedBy=multi-user.target

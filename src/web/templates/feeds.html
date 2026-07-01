@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}NextUp — Feeds{% endblock %}
+{% block content %}
+{% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<div class="card">
+  <h2>Importance profile</h2>
+  <p class="muted">Tells the LLM what matters to you globally.</p>
+  <form method="post" action="/profile">
+    <textarea name="profile_text" rows="3" placeholder="e.g. Manager; customer escalations and outages first">{{ user["profile_text"] or "" }}</textarea>
+    <button type="submit">Save</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>New feed group</h2>
+  <form method="post" action="/groups" class="row">
+    <label>Name<input type="text" name="name" required></label>
+    <label>Priority (1-5)<input type="number" name="priority" min="1" max="5" value="3"></label>
+    <label class="grow">Group profile (optional)<input type="text" name="profile_text"></label>
+    <button type="submit">Create</button>
+  </form>
+</div>
+
+{% if not groups %}
+<div class="card"><p class="muted">Create a group first, then you can add feeds.</p></div>
+{% else %}
+
+<div class="card">
+  <h2>New chat feed (select rooms/people)</h2>
+  <form method="post" action="/feeds/chat/discover" class="row">
+    <label>Group
+      <select name="group_id">
+        {% for g in groups %}<option value="{{ g['id'] }}">{{ g["name"] }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="grow">Base URL<input type="text" name="base_url" value="https://chat.example.com"></label>
+    <label class="grow">Token<input type="password" name="token" required></label>
+    <button type="submit">Load rooms &rarr;</button>
+  </form>
+  <p class="muted">Generate a token in the chat under Settings &rarr; API token. In the next step you choose rooms/people and set priority, expiry and LLM scoring per entry &ndash; each becomes its own feed.</p>
+</div>
+
+<div class="card">
+  <h2>New mail feed (IMAP, read-only)</h2>
+  <form method="post" action="/feeds/imap/discover" class="row">
+    <label>Group
+      <select name="group_id">
+        {% for g in groups %}<option value="{{ g['id'] }}">{{ g["name"] }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Name<input type="text" name="name" required placeholder="e.g. Office mailbox"></label>
+    <label>Priority<input type="number" name="priority" min="1" max="5" value="3"></label>
+    <label class="grow">Server<input type="text" name="host" required placeholder="imap.example.com"></label>
+    <label>Port<input type="number" name="port" value="993"></label>
+    <label class="grow">User<input type="text" name="username" required></label>
+    <label class="grow">Password<input type="password" name="password" required></label>
+    <label>SSL<input type="checkbox" name="ssl" checked></label>
+    <label>Verify cert<input type="checkbox" name="tls_verify" checked></label>
+    <label>Poll (s)<input type="number" name="poll_interval" min="0" value="0" title="0 = default"></label>
+    <button type="submit">Load folders &rarr;</button>
+  </form>
+  <p class="muted">Read-only: NextUp does not set a read flag and changes nothing. In the next step you choose the folders.</p>
+</div>
+
+<div class="card">
+  <h2>New calendar feed (CalDAV, read-only)</h2>
+  <form method="post" action="/feeds/caldav/discover" class="row">
+    <label>Group
+      <select name="group_id">
+        {% for g in groups %}<option value="{{ g['id'] }}">{{ g["name"] }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Name<input type="text" name="name" required placeholder="e.g. SoGo calendar"></label>
+    <label>Priority<input type="number" name="priority" min="1" max="5" value="3"></label>
+    <label class="grow">CalDAV URL<input type="text" name="url" required placeholder="https://sogo.example.com/SOGo/dav/user/"></label>
+    <label class="grow">User<input type="text" name="username" required></label>
+    <label class="grow">Password<input type="password" name="password" required></label>
+    <label>Verify cert<input type="checkbox" name="tls_verify" checked></label>
+    <label>Window (days)<input type="number" name="window_days" min="1" max="365" value="14"></label>
+    <label>Poll (s)<input type="number" name="poll_interval" min="0" value="0" title="0 = default"></label>
+    <button type="submit">Load calendars &rarr;</button>
+  </form>
+  <p class="muted">Shows upcoming events within the chosen window. Proximity to an event automatically raises its importance.</p>
+</div>
+
+<div class="card">
+  <h2>New Odoo feed (read-only)</h2>
+  <form method="post" action="/feeds/odoo" class="row">
+    <label>Group
+      <select name="group_id">
+        {% for g in groups %}<option value="{{ g['id'] }}">{{ g["name"] }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Type
+      <select name="connector_type">
+        <option value="odoo_helpdesk">Helpdesk tickets</option>
+        <option value="odoo_project">Project tasks</option>
+      </select>
+    </label>
+    <label>Name<input type="text" name="name" required placeholder="e.g. My tickets"></label>
+    <label>Priority<input type="number" name="priority" min="1" max="5" value="3"></label>
+    <label class="grow">Odoo URL<input type="text" name="url" required placeholder="https://odoo.example.com"></label>
+    <label>Database<input type="text" name="database" required placeholder="your-odoo-database"></label>
+    <label class="grow">Login (email)<input type="text" name="username" required placeholder="user@example.com"></label>
+    <label class="grow">Access token / password<input type="password" name="access_token" required></label>
+    <label>Verify cert<input type="checkbox" name="tls_verify" checked></label>
+    <label>Open only<input type="checkbox" name="open_only" checked></label>
+    <label>Poll (s)<input type="number" name="poll_interval" min="0" value="0" title="0 = default"></label>
+    <button type="submit">Create &amp; check</button>
+  </form>
+  <p class="muted">Reads the records assigned to you (user_id/user_ids). Due dates raise importance.</p>
+</div>
+{% endif %}
+
+{% for g in groups %}
+<div class="card">
+  <h3>{{ g["name"] }} <span class="muted">(prio {{ g["priority"] }})</span></h3>
+  {% set flist = feeds_by_group[g["id"]] %}
+  {% if not flist %}
+  <p class="muted">No feeds yet.</p>
+  {% else %}
+  <table class="feeds">
+    <thead><tr><th>Name</th><th>Type</th><th>Prio</th><th>Interval</th><th>Active</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for f in flist %}
+      <tr>
+        <td>{{ f["name"] }}</td>
+        <td>{{ f["connector_type"] }}</td>
+        <td>{{ f["priority"] }}</td>
+        <td>{% if f["poll_interval"] %}{{ f["poll_interval"] }}s{% else %}Default{% endif %}</td>
+        <td>{{ "yes" if f["enabled"] else "no" }}</td>
+        <td class="st-{{ f['status'] }}">{{ f["status"] }}{% if f["status_detail"] %} ({{ f["status_detail"] }}){% endif %}</td>
+        <td class="actions-cell">
+          <form class="inline" method="post" action="/feeds/{{ f['id'] }}/sync"><button type="submit">Sync</button></form>
+          <a class="btn" href="/feeds/{{ f['id'] }}/edit">Edit</a>
+          <form class="inline" method="post" action="/feeds/{{ f['id'] }}/delete" onsubmit="return confirm('Really delete this feed?');"><button type="submit" class="danger">Delete</button></form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,31 @@
+# systemd unit for the NextUp daemon (poll/scoring/decay/retention, long-running).
+# Part of NextUp — SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 X-GATE
+#
+# Install: copy to /etc/systemd/system/, run `systemctl daemon-reload`, then
+# `systemctl enable --now nextup.service`. Runs as the unprivileged system user nextup.
+
+[Unit]
+Description=NextUp - aggregator daemon (poll/scoring/decay/retention)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nextup
+Group=nextup
+WorkingDirectory=/opt/nextup
+ExecStart=/opt/nextup/venv/bin/python /opt/nextup/run_daemon.py --config /opt/nextup/config.yaml
+Restart=always
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# Write access only to state and logs.
+ReadWritePaths=/var/lib/nextup /var/log/nextup
+
+[Install]
+WantedBy=multi-user.target

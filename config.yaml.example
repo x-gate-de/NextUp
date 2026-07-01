@@ -1,0 +1,89 @@
+# NextUp example configuration (multi-user). Versioned without secrets.
+#
+# Part of NextUp — SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 X-GATE
+#
+# Usage and maintenance notes:
+# - Copy this file to `config.yaml` and fill it in. Permissions: chmod 0600.
+# - Feed credentials do NOT come from this file; they are stored encrypted in the DB
+#   (entered via the web UI).
+# - security.fernet_key:    python3 -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())"
+# - security.session_secret: python3 -c "import secrets;print(secrets.token_urlsafe(48))"
+
+web:
+  bind_host: "127.0.0.1"
+  bind_port: 8090
+  base_path: "/"
+
+database:
+  # SQLite with WAL. Contains item plaintext and encrypted feed credentials.
+  path: "/var/lib/nextup/nextup.db"
+
+security:
+  # Fernet key used to encrypt the stored feed credentials.
+  # Losing it = stored feed credentials can no longer be decrypted.
+  fernet_key: "PUT-FERNET-KEY-HERE"
+  # Key used to sign the web session cookies.
+  session_secret: "PUT-SESSION-SECRET-HERE"
+  # Login throttle (brute-force protection):
+  login_window: 300        # observation window per IP (seconds)
+  login_max_per_ip: 5      # max failed attempts per IP within the window
+
+llm:
+  # Scoring backend. "ollama" (default) or "openai_compatible".
+  backend: "ollama"
+  # Base URL of the LLM service (your own Ollama).
+  base_url: "http://127.0.0.1:11434"
+  model: "llama3.1"
+  # API key only for openai_compatible backends. Leave empty for Ollama.
+  api_key: ""
+  tls_verify: true
+  # Timeout per scoring request (seconds).
+  request_timeout: 60
+
+scoring:
+  # Periodic LLM re-scoring of already-scored, open items (seconds).
+  # 0 = off (recommended): items are only re-scored when their content changes
+  # or when you change the profile/priority. The time decay (due-date proximity)
+  # runs independently.
+  # > 0 = additionally re-score periodically (higher continuous Ollama load).
+  rescore_interval: 0
+  # Override threshold: from this urgency value on, the LLM may override and promote.
+  override_threshold: 90
+  # Minimum final_score when override is active (lifts critical items to the very top).
+  override_floor: 1000
+  # Optional deterministic time decay between LLM passes.
+  time_decay_enabled: true
+  # Cadence of the decay ticker (seconds).
+  decay_tick: 300
+  # Cadence of the score loop (seconds): how often unscored/due items are searched for.
+  # New items are therefore scored at most after this interval.
+  score_tick: 60
+
+retention:
+  # Retention per category (seconds). Daily cleanup run.
+  done_age: 604800        # done items: 7 days
+  due_grace: 86400        # due-date items: ts_due + 1 day
+  news_age: 1209600       # news/RSS: 14 days
+  default_age: 2592000    # other open items: 30 days
+
+polling:
+  # Default poll interval per feed (seconds), overridable per feed in the web UI.
+  # Live operation: 3600 = hourly.
+  default_interval: 3600
+  # Exponential backoff on feed errors (start/max in seconds).
+  error_backoff_start: 60
+  error_backoff_max: 3600
+  # Cadence of the command loop (manual "sync now" triggers), seconds.
+  commands_tick: 5
+
+debug:
+  # Capture LLM input/output per item in the web debug log (development).
+  # In pure production operation you may set this to false.
+  capture_llm: true
+  # Maximum number of retained debug events.
+  max_events: 1000
+
+logging:
+  level: "INFO"
+  file: "/var/log/nextup/nextup.log"

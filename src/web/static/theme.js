@@ -11,7 +11,7 @@
 
 (function () {
   var KEYS = ["theme", "accent", "view", "density", "cols", "lines"];
-  var DEFAULTS = { theme: "auto", accent: "blue", view: "grid", density: "comfortable", cols: "auto", lines: "1" };
+  var DEFAULTS = { theme: "auto", accent: "blue", view: "signal", density: "comfortable", cols: "auto", lines: "1" };
   var root = document.documentElement;
 
   // 1) Apply the saved settings (or defaults) immediately.

@@ -39,12 +39,19 @@ class FakeConnector:
         return [i1, i2], 1000.0, {i1.dedup_key, i2.dedup_key}
 
 
-# Fake LLM: critical on "down", otherwise harmless.
+# Fake LLM: critical on "down", otherwise harmless. rerank deliberately ranks "Tom"
+# high to exercise the comparative reordering.
 class FakeLLM:
     async def score(self, item, user_profile=None, group_profile=None, debug=None):
         if item.body and "down" in item.body.lower():
             return ScoreResult(urgency=96, reason="Ausfall", override=True)
         return ScoreResult(urgency=25, reason="smalltalk", override=False)
+
+    async def rerank(self, items, user_profile=None, timeout=None):
+        out = {}
+        for i, it in enumerate(items, 1):
+            out[i] = 90 if (getattr(it, "title", "") or "").startswith("Tom") else 10
+        return out
 
 
 async def run():
@@ -86,6 +93,15 @@ async def run():
         ranking2 = store.get_ranking(conn, user_id, now=2000.0)
         assert ranking2[0]["title"] == "Monitoring"
         assert ranking2[0]["final_score"] >= top_before - 1e-6
+
+        # Comparative re-rank: FakeLLM ranks "Tom" high -> it must rise above "Monitoring",
+        # rank_score is written for display.
+        await d.rerank_once()
+        rr = store.get_ranking(conn, user_id, now=2000.0)
+        assert rr[0]["title"] == "Tom", [x["title"] for x in rr]
+        assert rr[0]["rank_score"] == 90
+        # Switch back to score-based ordering for the checks that follow.
+        store.clear_rank_scores(conn, user_id)
 
         # Idempotency: re-poll creates no duplicates.
         await d.poll_once()

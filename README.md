@@ -22,12 +22,16 @@ themselves** once you handle them at the source (e.g. read/move/delete a mail). 
   steers the rating. `final_score = urgency × group_weight × feed_weight`, with an additive
   override boost for true emergencies and a deterministic time-decay (deadlines rise, old
   items sink) — no LLM call needed between re-scores.
+- **Comparative re-rank.** A periodic pass lets the LLM order the top-N open items
+  *together* (not just in isolation), spreading out the top of the list; the displayed
+  number is the comparative `rank_score` (0–100). Configurable/disable via `scoring.rerank_*`.
 - **Reconciliation, not confirmation.** Connectors report what currently exists in the
   source; items that are gone get removed automatically. IMAP feeds mirror the last *N* days
   of selected folders; Odoo feeds mirror your currently-assigned open tickets/tasks.
-- **Dashboard UI.** Dense, sortable cards with source-type icons, per-item date/age, and an
-  escalation marker. List or responsive grid view, light/dark + accent themes, adjustable
-  density and preview lines — all in a settings menu, persisted per browser.
+- **Dashboard views.** Default is a **signal field** (bento heatmap — card size and color
+  temperature follow importance, the score is a ring gauge, escalations glow). A **list** and
+  a responsive **grid** view are also available, plus light/dark, accent color and density —
+  all in a settings menu, persisted per browser.
 - **Installable PWA.** Add to the home screen on iOS/Android for a standalone app.
 - **Transparent.** A built-in status/protocol page shows what was fetched and the exact
   prompt sent to / response received from the LLM.

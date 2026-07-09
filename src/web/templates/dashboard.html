@@ -26,8 +26,16 @@
 
 <ul class="items">
   {% for it in items %}
-  <li class="item {% if it['override'] %}override{% endif %}">
-    <div class="score" title="Importance">{{ '%.0f' % (it['final_score'] or 0) }}</div>
+  {# Displayed metric: prefer the comparative rank_score (0-100, well spread from the
+     re-rank pass), otherwise the individual urgency. Sorting is handled by the ranking
+     query (rank_sort / final_score). Card size (Signal view) follows the rank. #}
+  {% set _rank = it['rank_score']|default(none) %}
+  {% set _urg = _rank if _rank is not none else (it['urgency'] or 0) %}
+  {% set _heat = '%.2f' % (_urg / 100.0) %}
+  {% set _heatclass = 'hot' if _urg >= 80 else ('warm' if _urg >= 50 else 'cool') %}
+  {% set _sizeclass = 'size-xl' if loop.index0 == 0 else ('size-l' if loop.index0 in [1, 2] else '') %}
+  <li class="item {% if it['override'] %}override{% endif %} {{ _sizeclass }}" data-src="{{ it['source_type'] }}" style="--heat: {{ _heat }}">
+    <div class="score" title="Urgency 0-100 (sorting also considers priority and recency)">{{ '%.0f' % _urg }}</div>
     <div class="body">
       <div class="meta">
         <span class="group">{{ it["group_name"] }}</span>
@@ -43,6 +51,9 @@
       {% if it["body"] %}<div class="snippet">{{ it["body"][:200] }}</div>{% endif %}
       {% if it["reason"] %}<div class="reason">{{ it["reason"] }}</div>{% endif %}
     </div>
+    {# Ring gauge: only visible in the Signal view (CSS). Shows urgency (0-100),
+       ring fill/color driven by --heat on the list item. #}
+    <div class="gauge {{ _heatclass }}" aria-hidden="true"><span class="n">{{ '%.0f' % _urg }}</span></div>
   </li>
   {% endfor %}
 </ul>

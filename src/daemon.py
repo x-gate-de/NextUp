@@ -58,6 +58,13 @@ class NextUpDaemon:
         )
         self.model_name = cfg_get(cfg, "llm.model", "")
 
+        # Comparative re-rank pass: the LLM sees the top-N open items together and orders
+        # them relatively (resolves the clustering of equal scores at the top).
+        self.rerank_enabled = bool(cfg_get(cfg, "scoring.rerank_enabled", True))
+        self.rerank_top_n = int(cfg_get(cfg, "scoring.rerank_top_n", 10))
+        self.rerank_interval = int(cfg_get(cfg, "scoring.rerank_interval", 600))
+        self.rerank_timeout = int(cfg_get(cfg, "scoring.rerank_timeout", 240))
+
     # --- Poll -----------------------------------------------------------------
 
     async def poll_once(self):
@@ -207,6 +214,43 @@ class NextUpDaemon:
             score += self.params.override_floor
         return score
 
+    # --- Comparative re-rank --------------------------------------------------
+
+    async def rerank_once(self):
+        if not self.rerank_enabled:
+            return
+        now = time.time()
+        async with self.db_lock:
+            users = [dict(r) for r in store.list_active_users(self.conn)]
+        for u in users:
+            async with self.db_lock:
+                rows = [dict(r) for r in store.get_ranking(self.conn, u["id"], now, None, self.rerank_top_n)]
+            # With fewer than two items there is nothing to compare.
+            if len(rows) < 2:
+                continue
+            objs = [SimpleNamespace(**r) for r in rows]
+            try:
+                mapping = await self.llm.rerank(objs, u.get("profile_text"), timeout=self.rerank_timeout)
+            except Exception as exc:
+                logger.warning("Re-rank for user %s failed: %s", u["id"], type(exc).__name__)
+                continue
+            # Only items with a valid comparison score, sorted by it descending.
+            order = sorted((i for i in range(1, len(rows) + 1) if i in mapping),
+                           key=lambda i: mapping[i], reverse=True)
+            if not order:
+                continue
+            # rank_sort: permute the existing final_scores of the top-N according to the
+            # comparison (highest comparison score -> highest existing final_score). This keeps
+            # the block within its score range, and new items that were not re-ranked still
+            # sort in correctly by final_score.
+            finals_desc = sorted((r["final_score"] or 0.0) for r in rows)[::-1]
+            async with self.db_lock:
+                store.clear_rank_scores(self.conn, u["id"])
+                for pos, idx in enumerate(order):
+                    item = rows[idx - 1]
+                    store.set_rank_score(self.conn, item["id"], mapping[idx], finals_desc[pos])
+            logger.info("Re-rank for user %s: %d items reordered", u["id"], len(order))
+
     # --- Commands (manual syncs from the web UI) ------------------------------
 
     async def commands_once(self):
@@ -259,10 +303,13 @@ class NextUpDaemon:
 
     async def run(self):
         logger.info("NextUp daemon starting")
-        await asyncio.gather(
+        loops = [
             self._loop(self.poll_once, self.poll_default, "poll"),
             self._loop(self.score_once, self.score_tick, "score"),
             self._loop(self.commands_once, self.commands_tick, "commands"),
             self._loop(self.decay_once, self.decay_interval, "decay"),
             self._loop(self.retention_once, self.retention_interval, "retention"),
-        )
+        ]
+        if self.rerank_enabled:
+            loops.append(self._loop(self.rerank_once, self.rerank_interval, "rerank"))
+        await asyncio.gather(*loops)

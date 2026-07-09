@@ -204,7 +204,8 @@ def set_state(conn, item_id, now, seen=None, snoozed_until=None, done=None):
 # Open items of a user by final_score descending. Optionally filtered to one group.
 def get_ranking(conn, user_id, now, group_id=None, limit=200):
     query = (
-        "SELECT i.*, s.final_score, s.urgency, s.reason, s.override, g.id AS group_id, g.name AS group_name, "
+        "SELECT i.*, s.final_score, s.urgency, s.reason, s.override, s.rank_score, "
+        "g.id AS group_id, g.name AS group_name, "
         "COALESCE(st.seen, 0) AS seen "
         "FROM items i "
         "JOIN item_scores s ON s.item_id = i.id "
@@ -218,10 +219,38 @@ def get_ranking(conn, user_id, now, group_id=None, limit=200):
     if group_id is not None:
         query += "AND g.id = ? "
         args.append(group_id)
-    # Tie-breaker on equal score: newest item first, then ID.
-    query += "ORDER BY s.final_score DESC, i.ts_source DESC, i.id DESC LIMIT ?"
+    # Sort order: the comparative rank_sort takes precedence (top-N order from the re-rank),
+    # otherwise final_score. Both on the same scale -> new items not yet re-ranked sort in
+    # correctly by final_score. Tie-breaker: newest item first, then ID.
+    query += "ORDER BY COALESCE(s.rank_sort, s.final_score) DESC, i.ts_source DESC, i.id DESC LIMIT ?"
     args.append(limit)
     return conn.execute(query, args).fetchall()
+
+
+# --- Comparative re-rank (the LLM sees the top-N together) ------------------
+
+# Active users (for the periodic re-rank pass).
+def list_active_users(conn):
+    return conn.execute(
+        "SELECT id, profile_text FROM users WHERE is_active = 1 ORDER BY id"
+    ).fetchall()
+
+
+# Resets rank_score/rank_sort of all of a user's items (before rewriting them).
+def clear_rank_scores(conn, user_id):
+    conn.execute(
+        "UPDATE item_scores SET rank_score = NULL, rank_sort = NULL "
+        "WHERE item_id IN (SELECT id FROM items WHERE user_id = ?)",
+        (user_id,),
+    )
+
+
+# Writes an item's re-rank result: display score (0-100) and sort key.
+def set_rank_score(conn, item_id, rank_score, rank_sort):
+    conn.execute(
+        "UPDATE item_scores SET rank_score = ?, rank_sort = ? WHERE item_id = ?",
+        (rank_score, rank_sort, item_id),
+    )
 
 
 # Items that need (re-)scoring, including scoring context (priorities + profiles).

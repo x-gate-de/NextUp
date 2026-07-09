@@ -137,6 +137,13 @@ def ensure_schema(conn):
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_scores_final ON item_scores (final_score)"
     )
+    # Comparative re-rank pass (the LLM sees the top-N together):
+    # - rank_score: 0..100 display figure (spread out, for a gauge/list).
+    # - rank_sort: sort key on the final_score scale (a permutation of the top-N scores
+    #   per the comparison), so new items still sort in by final_score.
+    # Both NULL while an item is not (or no longer) inside the re-rank window.
+    _add_column_if_missing(conn, "item_scores", "rank_score", "rank_score REAL")
+    _add_column_if_missing(conn, "item_scores", "rank_sort", "rank_sort REAL")
 
     # User state per item (NextUp-only, never written back to source systems).
     # snoozed_until in the future hides the item until then; done permanently.

@@ -64,14 +64,17 @@ class LLMClient:
             "You rate the urgency of an incoming item for the user.",
             "Return ONLY a JSON object: "
             '{"urgency": <0-100>, "reason": "<short, <=200 chars>", "override": <true|false>}.',
-            "Urgency scale (use the FULL range, be sparing with high values):",
-            "- 90-100: acute emergency, immediate action needed (production outage,"
-            " security incident, deadline today, critical customer escalation).",
+            "Urgency scale (use the FULL range and assign values as DISTINCT as possible,"
+            " avoid clustering on round numbers like 95):",
+            "- 96-100: absolute priority, an ongoing critical outage / security incident /"
+            " deadline within minutes.",
+            "- 90-95: very urgent, but not (yet) an ongoing total outage; must be done today.",
             "- 70-89: to be handled today.",
             "- 40-69: relevant this week.",
             "- 10-39: low relevance, can wait.",
             "- 0-9: pure information/automation (newsletter, advertising, success/status"
             " notification, routine notification, unrelated invitation).",
+            "Differentiate within a band too, by severity, deadline proximity and reach.",
             "Most items are NOT urgent. Assign 90+ only for real emergencies,"
             " not for routine, reports, invitations or newsletters.",
             f"override = true ONLY when urgency >= {self.override_threshold} AND there is a real"
@@ -97,14 +100,15 @@ class LLMClient:
         lines.append(body)
         return "\n".join(lines)
 
-    async def _call(self, system, user):
+    # timeout optional: the comparative re-rank call (large prompt) needs more time.
+    async def _call(self, system, user, timeout=None):
         if self.backend == "ollama":
-            return await self._call_ollama(system, user)
+            return await self._call_ollama(system, user, timeout)
         if self.backend == "openai_compatible":
-            return await self._call_openai(system, user)
-        raise ValueError(f"Unbekanntes LLM-Backend: {self.backend}")
+            return await self._call_openai(system, user, timeout)
+        raise ValueError(f"Unknown LLM backend: {self.backend}")
 
-    async def _call_ollama(self, system, user):
+    async def _call_ollama(self, system, user, timeout=None):
         payload = {
             "model": self.model,
             "messages": [
@@ -115,12 +119,12 @@ class LLMClient:
             "stream": False,
             "options": {"temperature": self.temperature},
         }
-        async with httpx.AsyncClient(verify=self.tls_verify, timeout=self.timeout) as client:
+        async with httpx.AsyncClient(verify=self.tls_verify, timeout=timeout or self.timeout) as client:
             resp = await client.post(self.base_url + "/api/chat", json=payload)
             resp.raise_for_status()
             return resp.json()["message"]["content"]
 
-    async def _call_openai(self, system, user):
+    async def _call_openai(self, system, user, timeout=None):
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         payload = {
             "model": self.model,
@@ -131,7 +135,7 @@ class LLMClient:
             "response_format": {"type": "json_object"},
             "temperature": self.temperature,
         }
-        async with httpx.AsyncClient(verify=self.tls_verify, timeout=self.timeout) as client:
+        async with httpx.AsyncClient(verify=self.tls_verify, timeout=timeout or self.timeout) as client:
             resp = await client.post(self.base_url + "/v1/chat/completions", json=payload, headers=headers)
             resp.raise_for_status()
             return resp.json()["choices"][0]["message"]["content"]
@@ -145,3 +149,47 @@ class LLMClient:
         # Accept override only if the threshold is reached.
         override = bool(data.get("override", False)) and urgency >= self.override_threshold
         return ScoreResult(urgency=urgency, reason=reason, override=override)
+
+    # --- Comparative re-rank ------------------------------------------------
+    # Rates a LIST of items IN COMPARISON to each other and returns spread-out,
+    # distinct scores. Returns: dict {index (1-based): score 0-100}.
+    # Deliberately without reasons -> smaller response, faster generation.
+    async def rerank(self, items, user_profile=None, timeout=None):
+        system = self._build_rerank_system(user_profile)
+        user = self._build_rerank_user(items)
+        content = await self._call(system, user, timeout=timeout)
+        data = json.loads(content)
+        out = {}
+        for row in data.get("ranking", []):
+            try:
+                rid = int(row.get("id"))
+                score = int(round(float(row.get("score", 0))))
+            except (TypeError, ValueError):
+                continue
+            out[rid] = 0 if score < 0 else 100 if score > 100 else score
+        return out
+
+    def _build_rerank_system(self, user_profile):
+        parts = [
+            "You order a LIST of incoming items by urgency for the user.",
+            "Consider the items IN COMPARISON to each other: what truly needs to be handled"
+            " first? An ongoing outage beats a routine/appointment notification.",
+            "Return ONLY a JSON object:"
+            ' {"ranking": [{"id": <number>, "score": <0-100>}]}.',
+            "Spread the scores over the FULL range and assign DISTINCT values (no ties);"
+            " exactly one item is the most important. Every id exactly once.",
+        ]
+        if user_profile:
+            parts.append("User profile/priorities (authoritative): " + user_profile)
+        return "\n".join(parts)
+
+    def _build_rerank_user(self, items):
+        lines = ["Items (id = index):", ""]
+        for idx, it in enumerate(items, 1):
+            body = " ".join((getattr(it, "body", "") or "").split())[:280]
+            due = ("  due(unix)=%s" % it.ts_due) if getattr(it, "ts_due", None) else ""
+            lines.append("[%d] source=%s sender=%s%s" % (
+                idx, getattr(it, "source_type", "-"), getattr(it, "sender", None) or "-", due))
+            lines.append("    title: %s" % (getattr(it, "title", None) or "-"))
+            lines.append("    content: %s" % body)
+        return "\n".join(lines)

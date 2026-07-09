@@ -283,6 +283,110 @@ button:active, .btn:active, .design-mode:active, .swatch:active { transform: sca
 /* Escalation clearly in priority red. */
 .item.override .score { color: var(--danger); }
 
+/* =============================================================================
+   Signal view (data-view="signal") — Bento heatmap.
+   Card size and color temperature follow the score, which becomes visible as a
+   ring gauge; source type as a bold color chip, escalation with a gradient
+   border and pulse. Everything here is scoped to [data-view="signal"]; the
+   list/grid views stay unchanged.
+   ============================================================================= */
+
+/* The ring gauge is always in the DOM but only visible in the Signal view. */
+.gauge { display: none; }
+
+/* Heatmap colors (stable, independent of the accent color). Light defaults. */
+:root[data-view="signal"] { --sig-hot: #d1242f; --sig-warm: #b45309; --sig-cool: #1d64c2; }
+/* Dark: lighter variants for contrast on a dark background. */
+:root[data-view="signal"][data-theme="dark"] { --sig-hot: #ff6a6a; --sig-warm: #ffb15c; --sig-cool: #5cc8ff; }
+@media (prefers-color-scheme: dark) {
+  :root[data-view="signal"]:not([data-theme="light"]) { --sig-hot: #ff6a6a; --sig-warm: #ffb15c; --sig-cool: #5cc8ff; }
+}
+
+:root[data-view="signal"] main { max-width: 1240px; }
+
+/* Card grid: 6 columns, card width follows the score (size-l/xl from the template). */
+:root[data-view="signal"] .items {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+:root[data-view="signal"] .item {
+  grid-column: span 2; flex-direction: row; align-items: flex-start; gap: 14px;
+  border: 1px solid var(--line); border-radius: 18px; padding: 16px 16px 14px; margin-bottom: 0;
+  /* Color temperature: higher score -> warmer card background. */
+  background: linear-gradient(155deg,
+    color-mix(in srgb, var(--sig-hot) calc(var(--heat, 0) * 26%), var(--card)) 0%,
+    var(--card) 62%); }
+:root[data-view="signal"] .item.size-l  { grid-column: span 3; }
+:root[data-view="signal"] .item.size-xl { grid-column: span 6; }
+:root[data-view="signal"] .item:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(0, 0, 0, .28); }
+
+/* In this view: hide the list score number, show the ring gauge. */
+:root[data-view="signal"] .item .score { display: none; }
+:root[data-view="signal"] .gauge {
+  display: grid; place-items: center; flex: none; width: 52px; height: 52px;
+  border-radius: 50%; position: relative;
+  background: conic-gradient(var(--gc) calc(var(--heat, 0) * 1turn),
+    color-mix(in srgb, var(--muted) 26%, transparent) 0); }
+:root[data-view="signal"] .gauge::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--card); }
+:root[data-view="signal"] .gauge .n {
+  position: relative; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+:root[data-view="signal"] .gauge.hot  { --gc: var(--sig-hot); }
+:root[data-view="signal"] .gauge.warm { --gc: var(--sig-warm); }
+:root[data-view="signal"] .gauge.cool { --gc: var(--sig-cool); }
+:root[data-view="signal"] .gauge.hot .n  { color: var(--sig-hot); }
+:root[data-view="signal"] .gauge.warm .n { color: var(--sig-warm); }
+:root[data-view="signal"] .gauge.cool .n { color: var(--sig-cool); }
+
+/* Source type as a bold gradient chip (reuses the existing .src element + data-src). */
+:root[data-view="signal"] .item .src {
+  color: #fff; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 11px; gap: 6px; }
+:root[data-view="signal"] .item .src .src-ico { color: #fff; }
+:root[data-view="signal"] .item[data-src="mail"]         .src { background: linear-gradient(110deg, #3d7bff, #2a5fd6); }
+:root[data-view="signal"] .item[data-src="chat"]         .src { background: linear-gradient(110deg, #14b8a6, #0d8f82); }
+:root[data-view="signal"] .item[data-src="groupchat"]    .src { background: linear-gradient(110deg, #9b5dff, #7a3ff2); }
+:root[data-view="signal"] .item[data-src="helpdesk"]     .src { background: linear-gradient(110deg, #ff7a3d, #e8542a); }
+:root[data-view="signal"] .item[data-src="project_task"] .src { background: linear-gradient(110deg, #34c26b, #1f9e52); }
+:root[data-view="signal"] .item[data-src="calendar"]     .src { background: linear-gradient(110deg, #eab308, #c78a06); color: #241a00; }
+:root[data-view="signal"] .item[data-src="calendar"]     .src .src-ico { color: #241a00; }
+:root[data-view="signal"] .item[data-src="rss"]          .src { background: linear-gradient(110deg, #f16aa2, #d64583); }
+
+/* Larger title, preview always visible, reason as a separated footer line. */
+:root[data-view="signal"] .item .title { font-size: .98rem; -webkit-line-clamp: 2; }
+:root[data-view="signal"] .item.size-xl .title { font-size: 1.15rem; }
+:root[data-view="signal"] .item .snippet { display: -webkit-box; }
+:root[data-view="signal"] .item .reason {
+  white-space: normal; overflow: visible; text-overflow: clip;
+  border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 10px; }
+
+/* Escalation: gradient border (border-box) + pulsing glow. */
+:root[data-view="signal"] .item.override {
+  border: 2px solid transparent; position: relative;
+  background:
+    linear-gradient(var(--card), color-mix(in srgb, var(--sig-hot) 16%, var(--card))) padding-box,
+    linear-gradient(120deg, #ff5d5d, #ff9e3d, #ff5d5d) border-box; }
+:root[data-view="signal"] .item.override::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 18px; pointer-events: none;
+  box-shadow: 0 0 26px color-mix(in srgb, var(--sig-hot) 42%, transparent);
+  animation: sig-pulse 1.8s ease-in-out infinite; }
+@keyframes sig-pulse { 50% { opacity: .35; } }
+:root[data-view="signal"] .item .badge {
+  background: var(--sig-hot); color: #fff; border-radius: 999px; padding: 3px 10px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+
+/* Responsive: reduce the column count, collapse the size classes. */
+@media (max-width: 980px) {
+  :root[data-view="signal"] .items { grid-template-columns: 1fr 1fr; }
+  :root[data-view="signal"] .item,
+  :root[data-view="signal"] .item.size-l { grid-column: span 1; }
+  :root[data-view="signal"] .item.size-xl { grid-column: span 2; }
+}
+@media (max-width: 620px) {
+  :root[data-view="signal"] .items { grid-template-columns: 1fr; }
+  :root[data-view="signal"] .item,
+  :root[data-view="signal"] .item.size-l,
+  :root[data-view="signal"] .item.size-xl { grid-column: span 1; }
+}
+
 /* Respect reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }

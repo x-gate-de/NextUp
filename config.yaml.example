@@ -59,6 +59,17 @@ scoring:
   # Cadence of the score loop (seconds): how often unscored/due items are searched for.
   # New items are therefore scored at most after this interval.
   score_tick: 60
+  # Comparative re-rank pass: the LLM sees the top-N open items TOGETHER and orders
+  # them relative to each other (breaks up clusters of equal scores at the top). The
+  # result drives the display (rank_score 0-100) and the order of the top (rank_sort).
+  rerank_enabled: true
+  # Number of items compared together.
+  rerank_top_n: 10
+  # Cadence of the re-rank pass (seconds). Each run = one batched LLM call per user.
+  rerank_interval: 600
+  # Timeout of the batched call (seconds); the larger prompt needs more time than a
+  # single scoring call.
+  rerank_timeout: 240
 
 retention:
   # Retention per category (seconds). Daily cleanup run.
